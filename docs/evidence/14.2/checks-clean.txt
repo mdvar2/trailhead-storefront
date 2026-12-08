@@ -1,8 +1,8 @@
 $ npm run typecheck
 > trailhead-storefront@0.0.0 typecheck
 > react-router typegen && tsc && node scripts/gql-check.mjs
-'react-router' is not recognized as an internal or external command,
-operable program or batch file.
+✓ No problems found
+GraphQL check: no problems.
 
 $ npm test
 ▶ a product with every spec
