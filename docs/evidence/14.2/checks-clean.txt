@@ -1,0 +1,69 @@
+$ npm run typecheck
+> trailhead-storefront@0.0.0 typecheck
+> react-router typegen && tsc && node scripts/gql-check.mjs
+'react-router' is not recognized as an internal or external command,
+operable program or batch file.
+
+$ npm test
+▶ a product with every spec
+  ✔ has the theme's rows, in the theme's order, with the theme's labels
+✔ a product with every spec
+▶ a product with specs missing
+  ✔ none at all: null, so the page shows no heading and no box
+  ✔ some: only the ones it has, still in order
+  ✔ only a size chart: the chart, and no rows
+✔ a product with specs missing
+▶ weight
+  ✔ 420 GRAMS is shown as "420 g", never as JSON
+  ✔ 1.6 KILOGRAMS is shown as "1.6 kg", never as JSON
+  ✔ 0.42 KILOGRAMS is shown as "420 g", never as JSON
+  ✔ 1600 GRAMS is shown as "1.6 kg", never as JSON
+  ✔ 2 KILOGRAMS is shown as "2 kg", never as JSON
+  ✔ 999 GRAMS is shown as "999 g", never as JSON
+  ✔ 999.6 GRAMS is shown as "1 kg", never as JSON
+  ✔ 1000 GRAMS is shown as "1 kg", never as JSON
+  ✔ 1250 GRAMS is shown as "1.3 kg", never as JSON
+  ✔ 16 OUNCES is shown as "454 g", never as JSON
+  ✔ 5 POUNDS is shown as "2.3 kg", never as JSON
+  ✔ 1.6 kg is shown as "1.6 kg", never as JSON
+  ✔ an empty value: no weight
+  ✔ text that isn't JSON: no weight
+  ✔ JSON cut short: no weight
+  ✔ JSON null: no weight
+  ✔ a bare number: no weight
+  ✔ a list: no weight
+  ✔ no number: no weight
+  ✔ a number in quotes: no weight
+  ✔ no unit: no weight
+  ✔ a unit that isn't a weight: no weight
+  ✔ a unit named like an object's own property: no weight
+  ✔ a number too big to hold: no weight
+  ✔ a bad weight doesn't hide the other specs
+✔ weight
+▶ waterproof rating
+  ✔ is the merchant's words, without spaces around them
+  ✔ blank: no rating
+✔ waterproof rating
+▶ materials
+  ✔ is a list of words: blanks and anything that isn't text are left out
+  ✔ an empty list: no materials
+  ✔ only blanks: no materials
+  ✔ text that isn't JSON: no materials
+  ✔ JSON cut short: no materials
+  ✔ an object: no materials
+  ✔ one piece of text: no materials
+✔ materials
+▶ size chart
+  ✔ a draft or deleted chart has no reference: no chart
+  ✔ no rows, or rows that can't be read: no chart
+  ✔ cells are trimmed; an empty cell keeps its place, except at the end of a row
+  ✔ a field the merchant left empty has a null value: left out, the rows still shown
+  ✔ no title, headings or note: the rows alone
+✔ size chart
+ℹ tests 43
+ℹ suites 6
+ℹ pass 43
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0

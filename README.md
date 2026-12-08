@@ -2,7 +2,8 @@
 
 Trailhead Gear's second storefront: [Hydrogen](https://shopify.dev/docs/storefronts/headless/hydrogen) 2026-10 and
 React Router 7, on Oxygen. It sells the same 30 products as the Liquid theme, from the same store. It began as Shopify's
-React Router template, which is `main`'s first commit, unchanged.
+React Router template, untouched in `main`'s first two commits (`Initial commit` and
+`Create a new Hydrogen project`).
 
 ## Run it
 
@@ -71,6 +72,8 @@ The weight and the lists are JSON, so they're read with `JSON.parse` inside a `t
 
 The brief asks for three specs. The theme shows a fourth, the size chart, so this page must too (Part 3).
 
+All 30 products have been compared on both storefronts: [the same specs on each](docs/evidence/14.2/twist-1-all-30-products.txt).
+
 ### 3. The theme's rule for a missing spec
 
 From the theme's `snippets/product-specs.liquid` (13.3):
@@ -101,6 +104,10 @@ API returns `null`, with no error.
 Checked two ways on 8 December 2026: the Admin API's `access { storefront }` on `metafieldDefinitions` and
 `metaobjectDefinitions`, and a Storefront API query for a product that has all four specs, which returned all four.
 
+**The theme won't warn us.** With access turned off on Materials, the theme still showed it and this page didn't, with
+no error anywhere ([check 3](docs/checks/14.2/3-storefront-access-off.txt)). After any change to a definition, look at
+both storefronts.
+
 ### 5. Where the waterproof filter's values come from
 
 From the merchant. They choose the ratings in the metafield's definition, and **Search & Discovery** has a filter on
@@ -108,8 +115,9 @@ that metafield. The Storefront API then returns `filters` beside a collection's 
 products have it, and the `input` to send back to filter by it. The page draws what it's given and puts the choice in
 the URL, so Shopify does the filtering and no rating appears anywhere in this code.
 
-When the merchant adds a rating and gives it to a product, the next load of the collection lists it with its count. No
-code changes and nothing is deployed. A rating that no product in the collection has isn't listed.
+When the merchant adds a rating and gives it to a product, the collection lists it with its count on a later load. No
+code changes and nothing is deployed. When tried, it took about a minute to appear. A rating that no product in the
+collection has isn't listed.
 
 ### 6. What runs where, and the private token
 
@@ -122,7 +130,8 @@ Storefront client sends the token to Shopify from there. A loader returns only t
 browser moves between pages it asks **this site** for that data, never Shopify with a token.
 
 How I know: React Router removes loaders from the browser build, the variable isn't named `VITE_…` (the only names Vite
-copies into browser code), and after `npm run build` a search of `dist/client` for the token's value finds nothing.
+copies into browser code), and after `npm run build` a search of `dist/client` for the token's value finds nothing
+([check 4](docs/checks/14.2/4-private-token.txt)).
 
 ### 7. Who can see the deployment, and how the reviewer will
 

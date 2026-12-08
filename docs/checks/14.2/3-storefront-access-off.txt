@@ -1,0 +1,16 @@
+Check 3: storefront access turned off on one definition, Materials (custom.materials)
+
+Turned off with the Admin API's metafieldDefinitionUpdate, access { storefront: NONE }.
+
+What the Storefront API answered for the Ridgeline Rain Jacket: null, and no "errors".
+
+{"data":{"product":{"weight":{"value":"{\"value\":420.0,\"unit\":\"GRAMS\"}"},"waterproofRating":{"value":"Waterproof 20 000 mm"},"materials":null}},"extensions":{"cost":{"requestedQueryCost":4}}}
+
+The Hydrogen page: HTTP 200. Weight, Waterproof rating and the Size chart, and no Materials row.
+  ../../evidence/14.2/check-3-access-off-hydrogen.png
+The theme: still shows Materials. Liquid reads a product's metafield without storefront access.
+  ../../evidence/14.2/check-3-access-off-theme.png
+Errors: none. Not in the API's answer, the page's status, the browser's console about the spec, or the dev server's log.
+
+So the two storefronts disagreed, and nothing said so. A missing value and a hidden one look the same to this page.
+Access was put back (PUBLIC_READ), and all 30 products were compared again: the same on both.

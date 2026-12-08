@@ -1,0 +1,17 @@
+$ git diff -U0
+-          value
++          valeu
+
+$ npm run typecheck
+> trailhead-storefront@0.0.0 typecheck
+> react-router typegen && tsc && node scripts/gql-check.mjs
+app/routes/product.tsx(745,38): error TS2345: Argument of type '{ id: string; handle: string; title: string; vendor: string; description: string; descriptionHtml: string; seo: { title: string | null; description: string | null; }; weight: { valeu: undefined; }
+  Types of property 'weight' are incompatible.
+    Type '{ valeu: undefined; } | null' is not assignable to type 'Value'.
+      Property 'value' is missing in type '{ valeu: undefined; }' but required in type '{ value: string | null; }'.
+
+$ node scripts/gql-check.mjs     # the GraphQL check on its own, as tsc stopped first
+app\routes\product.tsx
+  72:11	error	Cannot query field "valeu" on type "Metafield". Did you mean "value"?
+✖ 1 problems (1 errors, 0 warnings)
+exit code 1
