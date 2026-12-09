@@ -21,7 +21,11 @@ import { SearchDrawer } from "~/components/SearchDrawer";
 import { CartProvider } from "~/lib/cart";
 import { cartHandlers } from "~/lib/cart-handlers";
 import { useNonce } from "~/lib/csp";
-import { createRequestCustomerAccount, customerAccountContext } from "~/lib/customer-account";
+import {
+  createRequestCustomerAccount,
+  customerAccountContext,
+  customerCartHandlersContext,
+} from "~/lib/customer-account";
 import { envContext } from "~/lib/env";
 import { predictiveSearchHandlers } from "~/lib/predictive-search-handlers";
 import { loadRootLayout } from "~/lib/root-layout";
@@ -60,7 +64,7 @@ export const middleware: Route.MiddlewareFunction[] = [
       storefrontClient,
       routeTemplates,
       handlers: customerAccount
-        ? [cartHandlers, predictiveSearchHandlers, customerAccount.handlers]
+        ? [customerAccount.cartHandlers, predictiveSearchHandlers, customerAccount.handlers]
         : [cartHandlers, predictiveSearchHandlers],
     });
 
@@ -68,6 +72,7 @@ export const middleware: Route.MiddlewareFunction[] = [
 
     context.set(storefrontClientContext, storefrontClient);
     context.set(customerAccountContext, customerAccount?.customerAccount ?? null);
+    context.set(customerCartHandlersContext, customerAccount?.cartHandlers ?? null);
 
     const response = await next();
     const sessionHeaders = new Headers((await sessionManager.commit?.()) ?? undefined);
@@ -90,8 +95,17 @@ export const middleware: Route.MiddlewareFunction[] = [
 export async function loader({ context, request }: Route.LoaderArgs) {
   const env = context.get(envContext);
   const storefrontClient = context.get(storefrontClientContext);
+  const customerAccount = context.get(customerAccountContext);
+  const customerCartHandlers = context.get(customerCartHandlersContext);
   const [cartResult, layout] = await Promise.all([
-    cartHandlers.get({ storefrontClient, request }),
+    customerAccount && customerCartHandlers
+      ? customerCartHandlers.get({
+          storefrontClient,
+          request,
+          sessionManager: customerAccount.sessionManager,
+          requestContext: customerAccount.requestContext,
+        })
+      : cartHandlers.get({ storefrontClient, request }),
     loadRootLayout(storefrontClient),
   ]);
 

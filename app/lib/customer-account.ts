@@ -1,4 +1,4 @@
-import type { ShopifyRequestContext } from "@shopify/hydrogen";
+import { createCartServerHandlers, type ShopifyRequestContext } from "@shopify/hydrogen";
 import {
   createCustomerAccountClient,
   createCustomerAccountServerHandlers,
@@ -30,8 +30,18 @@ let cached:
       key: string;
       session: ReturnType<typeof createCustomerSession>;
       handlers: ReturnType<typeof createCustomerAccountServerHandlers>;
+      cartHandlers: ReturnType<typeof createCustomerCartHandlers>;
     }
   | undefined;
+
+/**
+ * Cart handlers that know the customer session: a signed-in customer's cart carries
+ * their identity, so Shopify can judge a code like CLUB10 in the cart, and checkout
+ * opens with their email filled in.
+ */
+function createCustomerCartHandlers(customerSession: ReturnType<typeof createCustomerSession>) {
+  return createCartServerHandlers({ customerSession });
+}
 
 /**
  * Customer Accounts need a real store, `SHOP_ID`, `PUBLIC_CUSTOMER_ACCOUNT_API_CLIENT_ID`,
@@ -53,15 +63,19 @@ export async function createRequestCustomerAccount(
   const key = `${shopId}:${customerAccountApiClientId}`;
   if (cached?.key !== key) {
     const session = createCustomerSession({ shopId, customerAccountApiClientId });
+    const cartHandlers = createCustomerCartHandlers(session);
     const handlers = createCustomerAccountServerHandlers({
       customerSession: session,
+      // Signing in or out links the cart to the customer, or unlinks it.
+      cartServerHandlers: cartHandlers,
       defaultPostLoginRedirectPathname: "/account",
     });
-    cached = { key, session, handlers };
+    cached = { key, session, handlers, cartHandlers };
   }
 
   return {
     handlers: cached.handlers,
+    cartHandlers: cached.cartHandlers,
     customerAccount: {
       client: createCustomerAccountClient({ shopId, requestContext }),
       session: cached.session,
@@ -70,3 +84,8 @@ export async function createRequestCustomerAccount(
     } satisfies CustomerAccount,
   };
 }
+
+// The customer-aware cart handlers for this request, or `null` without Customer Accounts.
+export const customerCartHandlersContext = createContext<ReturnType<
+  typeof createCustomerCartHandlers
+> | null>(null);
