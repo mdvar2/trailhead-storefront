@@ -3,6 +3,8 @@ import { Link, useNavigation } from "react-router";
 
 import { customerAccountContext } from "~/lib/customer-account";
 import { formatPrice } from "~/lib/money";
+import { orderSavings } from "~/lib/order-savings";
+import { formatPageTitle, getShopNameFromRootMatch } from "~/lib/storefront-shop";
 
 import type { Route } from "./+types/account";
 
@@ -16,6 +18,7 @@ const ACCOUNT_QUERY = gql(`
       emailAddress {
         emailAddress
       }
+      tags
       orders(
         first: $first
         after: $after
@@ -34,6 +37,29 @@ const ACCOUNT_QUERY = gql(`
             amount
             currencyCode
           }
+          discountInformation {
+            totalDiscounts {
+              amount
+              currencyCode
+            }
+          }
+          discountApplications(first: 10) {
+            nodes {
+              __typename
+              ... on DiscountCodeApplication {
+                code
+              }
+              ... on AutomaticDiscountApplication {
+                title
+              }
+              ... on ManualDiscountApplication {
+                title
+              }
+              ... on ScriptDiscountApplication {
+                title
+              }
+            }
+          }
         }
         pageInfo {
           hasNextPage
@@ -51,9 +77,12 @@ const dateFormat = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZ
 const buttonClass =
   "rounded-button focus-visible:outline-accent inline-flex h-11 items-center justify-center px-5 text-sm font-medium no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 motion-safe:transition-[color,background-color,border-color,transform] motion-safe:active:scale-[0.97]";
 
-export function meta({}: Route.MetaArgs) {
-  return [{ title: "Account · CORE" }];
+export function meta({ matches }: Route.MetaArgs) {
+  return [{ title: formatPageTitle("Account", getShopNameFromRootMatch(matches[0])) }];
 }
+
+// Display only: who gets CLUB10 is decided by the discount's customer segment, not here.
+const CLUB_TAG = "club-member";
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   const customerAccount = context.get(customerAccountContext);
@@ -169,6 +198,11 @@ function Customer({ customer }: { customer: Customer }) {
         {customer.emailAddress?.emailAddress ? (
           <p className="text-on-surface-secondary">{customer.emailAddress.emailAddress}</p>
         ) : null}
+        {customer.tags.some((tag) => tag.toLowerCase() === CLUB_TAG) ? (
+          <p className="badge-success mt-3 inline-block rounded px-2 py-1 text-xs font-medium text-white">
+            Trail Club member
+          </p>
+        ) : null}
         <LogoutForm />
       </section>
       <Orders orders={customer.orders} />
@@ -216,6 +250,7 @@ function Orders({ orders }: { orders: Customer["orders"] }) {
               <span className="text-on-surface ms-auto font-medium">
                 {formatPrice(order.totalPrice)}
               </span>
+              <OrderSavingsLine order={order} />
             </li>
           ))}
         </ul>
@@ -252,4 +287,22 @@ function formatStatus(status: string | null | undefined) {
   if (!status) return "";
   const text = status.toLowerCase().replaceAll("_", " ");
   return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+type Order = Customer["orders"]["nodes"][number];
+
+function OrderSavingsLine({ order }: { order: Order }) {
+  const { amount, reasons } = orderSavings(order);
+  if (!amount) {
+    return <p className="text-on-surface-secondary basis-full text-sm">No discount</p>;
+  }
+  const why = reasons
+    .map((reason) => (reason.kind === "code" ? `code ${reason.label}` : reason.label))
+    .join(", ");
+  return (
+    <p className="text-success basis-full text-sm">
+      You saved {formatPrice(amount)}
+      {why ? ` with ${why}` : null}
+    </p>
+  );
 }
