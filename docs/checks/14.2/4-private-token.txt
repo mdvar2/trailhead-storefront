@@ -1,0 +1,21 @@
+Check 4: the private token
+
+After npm run build, every file in dist/client searched for the token. The value is read
+from .env by the search and never printed.
+
+the private token: in 0 of 41 files
+the variable name PRIVATE_STOREFRONT_API_TOKEN: in 0 of 41 files
+pretend-private-token: in 0 of 41 files
+
+Would the search notice? With a pretend token given to browser code the one way Vite allows
+(VITE_PRETEND=pretend-private-token, and import.meta.env.VITE_PRETEND in ProductSpecs.tsx):
+
+the private token: in 0 of 41 files
+the variable name PRIVATE_STOREFRONT_API_TOKEN: in 0 of 41 files
+pretend-private-token: in 1 of 41 files
+
+Undone, and searched again: 0 files.
+
+What would have to change for the real token to appear there:
+1. Someone renames it VITE_… and a component reads import.meta.env (Vite copies those values into browser files),
+2. or pastes its value into a component. (A loader returning it would leak it too, in the page rather than dist/client.)

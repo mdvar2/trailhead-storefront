@@ -11,9 +11,11 @@ import { useEffect, useMemo, useState, type MouseEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 
 import { ProductCard, PRODUCT_CARD_FRAGMENT } from "~/components/ProductCard";
+import { ProductSpecs } from "~/components/ProductSpecs";
 import { openCartDrawer } from "~/lib/cart-drawer";
 import { formatPrice, salePercent } from "~/lib/money";
 import { ProductProvider, useProductForm } from "~/lib/product";
+import { readSpecs } from "~/lib/specs";
 import { storefrontClientContext } from "~/lib/storefront";
 import { formatPageTitle, getShopNameFromRootMatch } from "~/lib/storefront-shop";
 
@@ -62,6 +64,37 @@ const PRODUCT_QUERY = gql(
         vendor
         description
         descriptionHtml
+        seo {
+          title
+          description
+        }
+        weight: metafield(namespace: "custom", key: "weight") {
+          value
+        }
+        waterproofRating: metafield(namespace: "custom", key: "waterproof_rating") {
+          value
+        }
+        materials: metafield(namespace: "custom", key: "materials") {
+          value
+        }
+        sizeChart: metafield(namespace: "custom", key: "size_chart") {
+          reference {
+            ... on Metaobject {
+              title: field(key: "title") {
+                value
+              }
+              columns: field(key: "columns") {
+                value
+              }
+              rows: field(key: "rows") {
+                value
+              }
+              note: field(key: "note") {
+                value
+              }
+            }
+          }
+        }
         requiresSellingPlan
         encodedVariantExistence
         encodedVariantAvailability
@@ -133,14 +166,17 @@ const PRODUCT_QUERY = gql(
   [PRODUCT_VARIANT_FRAGMENT, PRODUCT_CARD_FRAGMENT],
 );
 
-export function meta({ matches }: Route.MetaArgs) {
+export function meta({ loaderData, matches }: Route.MetaArgs) {
   const shopName = getShopNameFromRootMatch(matches[0]);
+  // No loader data when the loader threw, such as a 404.
+  const product = loaderData?.product;
+  if (!product) return [{ title: formatPageTitle("Product not found", shopName) }];
+
+  // The merchant's own SEO fields first. Shopify returns null for one left empty.
+  const description = product.seo.description || product.description;
   return [
-    { title: formatPageTitle("Product", shopName) },
-    {
-      name: "description",
-      content: `Shop the ${shopName} product detail page.`,
-    },
+    { title: formatPageTitle(product.seo.title || product.title, shopName) },
+    ...(description ? [{ name: "description", content: description }] : []),
   ];
 }
 
@@ -705,6 +741,8 @@ function ProductInfo({
           {product.description}
         </div>
       ) : null}
+
+      <ProductSpecs specs={readSpecs(product)} />
 
       <div data-product-form>
         <span className="sr-only" aria-live="polite" data-add-to-cart-status />

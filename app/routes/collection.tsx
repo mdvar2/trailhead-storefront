@@ -1,4 +1,4 @@
-import { AnalyticsEvent, getSortByValue } from "@shopify/hydrogen";
+import { AnalyticsEvent, getSortByValue, parseCollectionParams } from "@shopify/hydrogen";
 import { CollectionProvider } from "@shopify/hydrogen/react";
 import { useEffect } from "react";
 import { Link, useLocation, useNavigate, useNavigation, useSearchParams } from "react-router";
@@ -19,14 +19,15 @@ import { formatPageTitle, getShopNameFromRootMatch } from "~/lib/storefront-shop
 
 import type { Route } from "./+types/collection";
 
-export function meta({ matches }: Route.MetaArgs) {
+export function meta({ loaderData, matches }: Route.MetaArgs) {
   const shopName = getShopNameFromRootMatch(matches[0]);
+  const collection = loaderData?.collection;
+  if (!collection) return [{ title: formatPageTitle("Collection not found", shopName) }];
+
+  const description = collection.seo.description || collection.description;
   return [
-    { title: formatPageTitle("Collection", shopName) },
-    {
-      name: "description",
-      content: `Shop the ${shopName} collection page.`,
-    },
+    { title: formatPageTitle(collection.seo.title || collection.title, shopName) },
+    ...(description ? [{ name: "description", content: description }] : []),
   ];
 }
 
@@ -153,19 +154,29 @@ function ProductGrid({ products }: { products: readonly ProductNode[] }) {
   );
 }
 
-function EmptyState({ collectionPath }: { collectionPath: string }) {
+function EmptyState({
+  collectionPath,
+  filtered,
+}: {
+  collectionPath: string;
+  filtered: boolean;
+}) {
   return (
     <div className="border-border bg-surface-secondary rounded-card border p-8 text-center">
-      <h2 className="type-heading-md text-on-surface">No products found</h2>
+      <h2 className="type-heading-md text-on-surface">
+        {filtered ? "No products match these filters" : "Nothing here yet"}
+      </h2>
       <p className="text-on-surface-secondary mt-2 text-sm">
-        Try removing filters to see more products in this collection.
+        {filtered
+          ? "Nothing in this collection has that combination. Remove a filter above, or clear them all."
+          : "This collection has no products at the moment."}
       </p>
       <Link
-        to={collectionPath}
-        preventScrollReset
+        to={filtered ? collectionPath : "/collections"}
+        preventScrollReset={filtered}
         className="rounded-button button-primary focus-visible:outline-accent mt-6 inline-flex h-11 items-center justify-center px-4 text-sm font-medium no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 motion-safe:transition-[color,background-color,border-color,transform] motion-safe:active:scale-[0.97]"
       >
-        Clear all filters
+        {filtered ? "Clear all filters" : "Browse all collections"}
       </Link>
     </div>
   );
@@ -184,6 +195,7 @@ function CollectionResults({ loaderData }: { loaderData: Route.ComponentProps["l
     loaderData.pageInfo,
     loaderData.dataSearch,
   );
+  const filtered = parseCollectionParams(new URLSearchParams(loaderData.dataSearch)).filters.length > 0;
   const countText = `Showing ${nodes.length}`;
   const defaultSortValue = getSortByValue("COLLECTION_DEFAULT", false);
 
@@ -207,7 +219,7 @@ function CollectionResults({ loaderData }: { loaderData: Route.ComponentProps["l
         {nodes.length > 0 ? (
           <ProductGrid products={nodes} />
         ) : (
-          <EmptyState collectionPath={collectionPath} />
+          <EmptyState collectionPath={collectionPath} filtered={filtered} />
         )}
       </div>
       <LoadMore
@@ -238,10 +250,10 @@ export default function CollectionRoute({ loaderData }: Route.ComponentProps) {
         const nextSearch = nextParams.toString();
         void navigate(
           { search: nextSearch ? `?${nextSearch}` : "" },
-          {
-            replace: searchParams.size > 0,
-            preventScrollReset: true,
-          },
+          // Every change of filter is a step in the history, so the back button undoes the
+          // last one. The template replaced the entry once any filter was on, so back left
+          // the collection instead.
+          { preventScrollReset: true },
         );
       }}
     >

@@ -1,6 +1,8 @@
 import { formatMoney, type MoneyV2 } from "@shopify/hydrogen";
 
-export const DEFAULT_MONEY_LOCALE = "en-US";
+// South African English: "R 1 899,00", not "ZAR 1,899.00". The currency itself comes from
+// the Storefront API with each price.
+export const DEFAULT_MONEY_LOCALE = "en-ZA";
 
 export function formatPrice(money: MoneyV2, locale = DEFAULT_MONEY_LOCALE): string {
   return formatMoney(money, { locale }).toString();

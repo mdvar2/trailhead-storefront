@@ -26,6 +26,10 @@ export const COLLECTION_QUERY = gql(
         handle
         title
         description
+        seo {
+          title
+          description
+        }
         image {
           url
           altText
