@@ -139,6 +139,125 @@ copies into browser code), and after `npm run build` a search of `dist/client` f
 A share link ("Anyone with the link") isn't offered on this dev store: the deployment page has no Share option
 (checked 8 December 2026). **The reviewer needs a staff login**, which the store owner sends from Settings, Users.
 
+## Club decisions
+
+Assignment 14.3. Written before any code was changed or any workflow built. Where a test on the store was needed to
+answer, the plan is here, and what the store actually did is added under **Found**.
+
+### 1. One order, from the cart to the Flow runs
+
+| Step | Handled by | What this repo does |
+| --- | --- | --- |
+| Add to cart, change a quantity, apply or remove a code | Hydrogen's cart store in the browser, then `/api/cart` on Oxygen, then the Storefront API's cart | Draws the cart and the code field, and decides what each code's status says (`codeStatus`, question 2) |
+| Is the code good for this cart? | Shopify's discount engine, answering in the cart's `discountCodes[].applicable` | Shows the answer. It never decides a discount itself |
+| Who's buying | The Customer Account API (sign-in) and the cart's buyer identity | Signs the customer in, and links their cart to them, so the cart and checkout know who they are |
+| Checkout: email, address, payment | Shopify Checkout, with the Test payment gateway | Nothing: the cart hands over its `checkoutUrl` |
+| The order, and the customer's total spend | Shopify (the order, and the customer's `amountSpent`) | Nothing |
+| The club tag | Flow, workflow 1, on Order created | Nothing. The tag is never written by this code |
+| The low-stock email | Flow, workflow 2, on Product variant inventory quantity changed | Nothing |
+| The account page: orders and what was saved | The Customer Account API | Queries each order's discounts and draws them |
+
+When something goes wrong: a code's answer is in the cart JSON (`GET /api/cart`); a checkout's in the order's
+timeline in the admin; a tag or email in Flow's **Recent runs**.
+
+### 2. How the cart tells a buyer whether a code worked
+
+A code is a request. The cart shows exactly one of these for each code, decided by one function, `codeStatus` in
+`app/lib/discount-codes.ts`, which knows nothing of React or Shopify and is tested on its own:
+
+| Status | When | Says |
+| --- | --- | --- |
+| Checking | The code is in the cart store's pending set: the request is in flight | "Checking…", never "Applied" |
+| Applied | Shopify answered, `applicable: true`, and Shopify knew who was buying (question 3) | "Applied" |
+| Confirmed at checkout | Shopify answered `applicable: true`, but the code is for members and the cart doesn't know who's buying yet | "Members' code: confirmed at checkout" |
+| Doesn't apply | Shopify answered `applicable: false` | "Doesn't apply to this cart" |
+
+Pending is checked **first**. A new code reads `applicable: false` until Shopify answers, so a function that read
+`applicable` first would flash "Doesn't apply" on every new code. One of the checks below breaks this on purpose.
+Each code has its own remove button, and applying or removing one keeps the others: the form sends one code with
+`discount-apply` or `discount-remove`, and Hydrogen reads the current codes and writes the new list. A quantity change
+can change a code's answer (a minimum spend, say), so the status is read from every new cart, not kept from the moment
+the code was typed.
+
+### 3. CLUB10: who's in the club, and when Shopify knows
+
+**Who's in.** Only the discount knows. CLUB10's eligibility is the customer segment **Trail Club members**,
+`customer_tags CONTAINS 'club-member'`. Nothing in this repo checks a tag, a total or a customer: the cart shows what
+Shopify answered.
+
+**When Shopify knows.** Only once it knows the customer. A signed-in buyer's cart carries their identity (the cart
+handlers are given the customer session), so Shopify can answer in the cart. A guest is anonymous until they type an
+email at checkout.
+
+**The plan for the message.** "Members' code: confirmed at checkout" shows when Shopify said `applicable: true`, the
+code is a members' code, and the cart has no signed-in customer. A signed-in buyer gets Shopify's own answer: "Applied"
+or "Doesn't apply". The members' codes are named in one list (`MEMBERS_CODES`), which says only that a code depends on
+who's buying, not who qualifies.
+
+**Found:** to be added after the three test buyers.
+
+### 4. The two workflows, and every case where they should do nothing
+
+**Workflow 1, Trail Club: tag customers who reach R5 000.**
+Trigger: Order created. Condition: the order has a customer, **and** their total spend is R5 000 or more, **and** their
+tags don't already contain `club-member`. Action: add the tag `club-member` to the customer.
+
+It should do nothing for: a guest order (no customer); a customer still under R5 000; a customer who's already a
+member (no second tag, no error).
+
+**Workflow 2, Low stock: tell the warehouse once per drop.**
+Trigger: Product variant inventory quantity changed. Condition: the quantity **before** the change was 5 or more
+(`inventoryQuantityPrior`), **and** the quantity now is under 5. Action: one internal email to the warehouse naming the
+product, the variant and the quantity.
+
+It should do nothing for: a change that leaves 5 or more; a variant already under 5 selling again (the quantity before
+was already under 5); a restock. A restock followed by a new drop under 5 sends a new email, because the quantity
+before that drop was 5 or more again.
+
+### 5. Why Flow, and not a webhook or a discount function
+
+Both jobs react to something that already happened (an order, a stock change) with an action Shopify already has (a
+tag, an email). Flow does that with no server, keeps a record of every run, and lets the owner read and change the
+rule without a developer. The membership check itself is the discount's own eligibility (a customer segment), the
+fourth tool.
+
+- **A webhook to an app** when the reaction needs our own code or another system: updating a warehouse's stock
+  system, or a rule Flow's conditions can't express.
+- **A discount function** when the decision belongs inside the price, at the moment Shopify works out the cart, like
+  the Kit Deal in 14.1. A function can't tag a customer or send an email, and it runs on every cart change, not once
+  after an order.
+
+### 6. Sign-in needs HTTPS that isn't localhost
+
+The Customer Account API signs a customer in with OAuth. Shopify only sends the customer back to an HTTPS address
+registered for the storefront, and refuses `localhost`. The session cookie is also `Secure` (`__Host-session`), so a
+browser won't keep it over plain HTTP, and this code doesn't even offer sign-in over HTTP.
+
+`npm run dev:https` serves the site at `https://local.tryhydrogen.dev:5173`. That name points to this computer, and
+Hydrogen's `localHttps` Vite plugin makes a certificate for it, signed by a local certificate authority it installs on
+the first run (the one-time prompt).
+
+On a laptop where that authority can't be installed, I'd sign in on the Oxygen preview deployment that every push
+makes, which is HTTPS already. Or I'd run `npm run dev` behind an HTTPS tunnel (`cloudflared tunnel --url
+http://localhost:5173`) and register the tunnel's address in the storefront's Customer Account API settings.
+
+### 7. Test customers and test orders
+
+Flow keeps runs for 14 days, so each run is screenshotted as it happens.
+
+| Who | Signed in | Buys | CLUB10 | Club tag | Stock |
+| --- | --- | --- | --- | --- | --- |
+| A guest, with a non-member's email typed at checkout | No | One small item | Cart: confirmed at checkout. Checkout: refused | None. Workflow 1 runs and ends at its condition | No change worth a warning |
+| An under-R5 000 customer (`imigwinya+trail-under`) | Yes | About R1 000 | Cart: doesn't apply. Checkout: refused | None. Workflow 1 runs and ends at its condition | No warning |
+| A new member (`imigwinya+trail-member`), first order | Yes | Over R5 000, no code | Not used | Added by workflow 1 | No warning |
+| The same member, next order | Yes | Anything | Cart: applied. On the order and the account page | Already there. Workflow 1 runs and changes nothing | No warning |
+| Low-stock variant, sale 1 | Any | Takes it from 5 or more to under 5 | Not used | None | One email |
+| Low-stock variant, sale 2 | Any | One more, still under 5 | Not used | None | No email |
+| Low-stock variant, restocked to 5 or more, then sale 3 | Any | Takes it under 5 again | Not used | None | A new email |
+
+The member's orders and the stock sales can be the same checkouts. Every order goes through the headless storefront
+and its checkout, and is paid with the Test payment gateway.
+
 ## License
 
 MIT, as Shopify's template. See [LICENSE](LICENSE).
