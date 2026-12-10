@@ -103,7 +103,7 @@ export function resolveShopIdentity(
 // Use Shopify's default consent banner and Customer Privacy behavior.
 export const analyticsConsent = {
   mode: "default-banner",
-  country: "US",
+  country: "ZA",
   language: "EN",
 } as const;
 
