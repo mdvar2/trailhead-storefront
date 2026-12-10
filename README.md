@@ -38,6 +38,34 @@ npm test             # the specs function
 `typecheck` runs [scripts/gql-check.mjs](scripts/gql-check.mjs) in place of `hydrogen gql check`, which stops with a
 network error on Windows. The script says why.
 
+### Signing in locally
+
+Customer sign-in only works over HTTPS (Club decisions, question 6). Use this in place of `npm run dev`:
+
+```bash
+npm run dev:https    # https://local.tryhydrogen.dev:5173
+```
+
+The first run installs a local certificate authority, so it asks once for permission. On every start the CLI
+registers `https://local.tryhydrogen.dev:5173` as the storefront's Customer Account API callback. Wait for
+"Customer Account API settings updated" before signing in. On plain `npm run dev` the account page says sign-in needs
+HTTPS, and `/account/login` doesn't exist.
+
+### What the store needs for the Trail Club
+
+These are set on the dev store already. A new store needs them before the club works:
+
+| Setting | Where | Why |
+| --- | --- | --- |
+| New customer accounts | Settings › Customer accounts | The Customer Account API only signs in to new accounts |
+| Customer Account API access for the storefront | Hydrogen › Trailhead Storefront › Storefront settings | Sign-in from the storefront |
+| The segment **Trail Club members**, `customer_tags CONTAINS 'club-member'` | Customers › Segments | Who CLUB10 is for |
+| The discount **CLUB10**, 10% off, eligibility: the segment, combines with nothing | Discounts | The members' code |
+| Shopify Flow, with the two workflows (Club decisions, question 4, and "The workflows" below) | Apps | The tag and the low-stock email |
+| The Test payment gateway (Bogus), and Cash on Delivery | Settings › Payments | Test orders. Bogus orders don't count toward a customer's total spend, so the orders that had to count toward R5 000 were paid by Cash on Delivery (question 7) |
+
+The store's password page stays on: checkout asks for the store password first.
+
 | Branch | Where it deploys |
 | --- | --- |
 | `main` | Production, on every push |
@@ -194,7 +222,35 @@ code is a members' code, and the cart has no signed-in customer. A signed-in buy
 or "Doesn't apply". The members' codes are named in one list (`MEMBERS_CODES`), which says only that a code depends on
 who's buying, not who qualifies.
 
-**Found:** to be added after the three test buyers.
+**Found** (screenshots in `docs/evidence/14.3/`):
+
+- **A guest's cart says yes to CLUB10.** Shopify answers `applicable: true` for an anonymous cart and takes R899.10 off,
+  because it can't check the segment yet. So the cart says "Members' code: confirmed at checkout", never "Applied".
+  At checkout, once the guest's email is typed, Shopify drops the code: "CLUB10 discount code isn't available to you
+  right now" (`buyer1-guest-*`). The plan's message was right, and needed.
+- **A signed-in non-member's cart says no** (`applicable: false`, "Doesn't apply to this cart"), and checkout has the
+  email filled in (`buyer2-under-*`).
+- **A signed-in member's cart says "Applied"**, checkout keeps CLUB10 (−R79.90), and the account page shows "You saved
+  R 79,90 with code CLUB10" (`buyer3-member-*`, order #1015).
+- **A signed-in cart has a customer but no email.** Its `buyerIdentity.email` is null; only `buyerIdentity.customer`
+  is set. So the cart reads "who's buying" from either (`app/components/DiscountCodes.tsx`). Reading only the email
+  showed members "confirmed at checkout".
+- **After a checkout, a signed-in buyer's next cart was anonymous.** The cart cookie still names the finished cart.
+  Hydrogen's sign-in sync fails on it ("The specified cart does not exist"), and the new cart is made without the
+  customer. The root loader now links any signed-in customer's unlinked cart (`app/lib/cart-link.ts`, with tests).
+- **Stacking.** CLUB10 and the Kit Deal both combine with nothing, so a member with a kit gets whichever saves more,
+  never both. Shopify picks. (Set on both discounts; a kit with CLUB10 wasn't one of the test orders.)
+
+### 3a. Two things in Hydrogen, found on the way
+
+- **Sign-in crashed in dev.** In dev, `@shopify/hydrogen` resolves to its development build, but
+  `@shopify/hydrogen/customer-account` ships only a production build. Each copy has its own cart-sync symbol, so the
+  customer session never finds the cart handlers. `vite.config.ts` points `@shopify/hydrogen` at the production build
+  when serving. Production builds were never affected.
+- **The account page's savings.** Hydrogen's bundled Customer Account schema lists `Order.discountInformation`, so the
+  GraphQL check passed, but the live API (2026-10) has no such field. And a line's `totalDiscount` is 0 for an order
+  discount like CLUB10. Savings are added up from each line's `discountAllocations` and the order's
+  `shippingDiscountAllocations` (`app/lib/order-savings.ts`, summed in cents).
 
 ### 4. The two workflows, and every case where they should do nothing
 
@@ -204,6 +260,12 @@ tags don't already contain `club-member`. Action: add the tag `club-member` to t
 
 It should do nothing for: a guest order (no customer); a customer still under R5 000; a customer who's already a
 member (no second tag, no error).
+
+**Found:** a guest order does have a customer. Guest checkout makes a customer record for the email typed
+(`trail-guest@example.com`), so the guest's order runs the same check and ends at the spend, R1 138.47
+(`wf1-run-guest-1017.png`). The condition that keeps guests out is the R5 000, and the "has a customer" part was
+dropped. A guest who spends R5 000 over a few orders would be tagged, and CLUB10 would then work for them once they
+sign in with that email. That's what the club means by total spend.
 
 **Workflow 2, Low stock: tell the warehouse once per drop.**
 Trigger: Product variant inventory quantity changed. Condition: the quantity **before** the change was 5 or more
@@ -257,6 +319,76 @@ Flow keeps runs for 14 days, so each run is screenshotted as it happens.
 
 The member's orders and the stock sales can be the same checkouts. Every order goes through the headless storefront
 and its checkout, and is paid with the Test payment gateway.
+
+**Found: test orders don't count toward total spend.** The member's first order, R5 196 through the Test gateway
+(#1013), reached Flow with `amountSpent` 0.0, and nothing was tagged (`wf1-run-member-order1-amountSpent-0.png`).
+Shopify leaves test orders out of a customer's spend. So I turned on **Cash on Delivery**, a manual payment method,
+and paid the orders that had to count with it. The orders still go through the headless checkout; nothing is charged.
+Flow, on Order created, sees `amountSpent` with that order included.
+
+| Order | Who | Paid by | Code | Total | Workflow 1 |
+| --- | --- | --- | --- | --- | --- |
+| #1013 | member | Test gateway | none | R5 196.00 | Spend 0.0: no tag |
+| #1014 | member | COD | none | R5 697.00 | Spend 5 697.0: **tagged `club-member`** |
+| #1015 | member | COD | CLUB10 | R858.57 | Already tagged: nothing (no second tag) |
+| #1016 | under | COD | none (refused in the cart) | R1 138.47 | Spend 1 138.47: nothing |
+| #1017 | guest | COD | none (dropped at checkout) | R1 138.47 | Spend 1 138.47: nothing |
+| #1011, #1012, #1018, #1019 | under, guest | Test gateway | none | | Spend 0 or under: nothing. #1018 and #1019 were the low-stock sales |
+| #1020 | guest | Test gateway | none | | Check 4's sale (below) |
+
+To undo this on the store: turn Cash on Delivery off (Settings › Payments), and cancel #1014–#1017 in the admin.
+
+## The workflows
+
+Both are in Shopify Flow on the store, turned on. Each step has a description, and each workflow has a note saying
+what it does, so the owner can read the rule without this README.
+
+### Workflow 1: Trail Club: tag customers who reach R5 000
+
+![Workflow 1](docs/evidence/14.3/wf1-canvas.png)
+
+Order created → **if** `order.customer.amountSpent.amount` ≥ 5000 **and** none of the customer's tags is
+`club-member` → add the tag `club-member` to the customer.
+[The condition](docs/evidence/14.3/wf1-condition.png).
+
+| Run | Spend Flow saw | Result |
+| --- | --- | --- |
+| Member, Test-gateway order #1013 | 0.0 | Nothing ([run](docs/evidence/14.3/wf1-run-member-order1-amountSpent-0.png)) |
+| Member, #1014 | 5 697.0 | Tagged ([run](docs/evidence/14.3/wf1-run-member-1014-tagged.png)) |
+| Member again, #1015 with CLUB10 | 6 555.57, already tagged | Nothing, no second tag ([run](docs/evidence/14.3/wf1-run-member-next-1015-no-duplicate.png)) |
+| Under R5 000, #1016 | 1 138.47 | Nothing ([run](docs/evidence/14.3/wf1-run-under-1016.png)) |
+| Guest, #1017 | 1 138.47 | Nothing ([run](docs/evidence/14.3/wf1-run-guest-1017.png)) |
+
+### Workflow 2: Low stock: tell the warehouse once per drop
+
+![Workflow 2](docs/evidence/14.3/wf2-canvas.png)
+
+Product variant inventory quantity changed → **if** `inventoryQuantityPrior` ≥ 5 **and**
+`productVariant.inventoryQuantity` < 5 → send an internal email: "Low stock: {product} ({variant}) is down to {n}",
+with the stock before and after. [The condition](docs/evidence/14.3/wf2-condition.png).
+
+Tested on Ridgeline Rain Jacket, size S:
+
+| Stock change | Email? | Evidence |
+| --- | --- | --- |
+| 6 → 3 (a sale) | Yes | [run](docs/evidence/14.3/wf2-run-drop1-6-to-3-email.png), [email](docs/evidence/14.3/wf2-email-drop1-6-to-3.png) |
+| 3 → 2 (a sale, already low) | No | [run](docs/evidence/14.3/wf2-run-already-low-3-to-2-no-email.png) |
+| 2 → 6 (restock) | No | [run](docs/evidence/14.3/wf2-run-restock-2-to-6-no-email.png) |
+| 6 → 4 (a sale after the restock) | Yes, a new one | [run](docs/evidence/14.3/wf2-run-drop2-6-to-4-email.png), [email](docs/evidence/14.3/wf2-email-drop2-6-to-4.png) |
+
+Exactly two emails arrived for the two drops ([inbox](docs/evidence/14.3/wf2-inbox-two-emails.png)). All runs:
+[Recent runs](docs/evidence/14.3/flow-recent-runs.png).
+
+## Checks seen to fail
+
+Each was broken on purpose, seen to fail, and put back. Notes and output are in `docs/checks/14.3/`.
+
+| # | Broken | How it failed |
+| --- | --- | --- |
+| 1 | `codeStatus` reads `applicable` before pending | 5 tests fail: a new code shows "Doesn't apply" while it's checking ([output](docs/checks/14.3/1-status-reads-applicable-first.txt)) |
+| 2 | A misspelt field in the account orders query (`discountAlocations`) | `npm run typecheck` fails: tsc, and the GraphQL check's "Cannot query field" ([output](docs/checks/14.3/2-misspelt-orders-field.txt)) |
+| 3 | Sign-in on `http://localhost:5173` | The account page says sign-in needs HTTPS, and `/account/login` is a 404 ([note](docs/checks/14.3/3-sign-in-over-http.md)) |
+| 4 | Workflow 2 without its "before" condition | A sale from 4 to 3 sent a second "is down to 3" email ([note](docs/checks/14.3/4-wf2-without-before-condition.md)) |
 
 ## License
 
