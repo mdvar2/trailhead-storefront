@@ -1,0 +1,58 @@
+$ git diff app/lib/discount-codes.ts
+diff --git a/app/lib/discount-codes.ts b/app/lib/discount-codes.ts
+index e5d115c..c96e80f 100644
+--- a/app/lib/discount-codes.ts
++++ b/app/lib/discount-codes.ts
+@@ -32,7 +32,8 @@ export function codeStatus(
+   input: CodeInput,
+   membersCodes: readonly string[] = MEMBERS_CODES,
+ ): CodeStatus {
+-  // First: until Shopify answers, `applicable` is meaningless.
++  // CHECK 1 (deliberately broken): reads `applicable` before pending.
++  if (input.applicable === false) return "not-applicable";
+   if (input.pending) return "checking";
+   // Shopify can't judge a members' code for an anonymous cart; checkout will, once it has the email.
+   if (!input.buyerKnown && isMembersCode(input.code, membersCodes)) return "confirmed-at-checkout";
+
+$ npm test
+  ✖ a new code is checking, though it reads applicable: false (6.3244ms)
+  ✖ a members' code in flight is checking, not confirmed at checkout (1.062ms)
+✖ codeStatus: before Shopify answers (12.1736ms)
+  ✖ for a guest, not applicable, is still confirmed at checkout: a member may be a guest (0.762ms)
+✖ codeStatus: a members' code (3.2561ms)
+  ✖ a pending code the cart already lists isn't listed twice, whatever its case (1.8574ms)
+  ✖ a code being removed is checking until Shopify answers (0.9272ms)
+✖ cartCodes (6.7589ms)
+ℹ tests 77
+ℹ suites 13
+ℹ pass 72
+ℹ fail 5
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 641.0267
+✖ failing tests:
+✖ a new code is checking, though it reads applicable: false (6.3244ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+    actual: 'not-applicable',
+    expected: 'checking',
+✖ a members' code in flight is checking, not confirmed at checkout (1.062ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+    actual: 'not-applicable',
+    expected: 'checking',
+✖ for a guest, not applicable, is still confirmed at checkout: a member may be a guest (0.762ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+    actual: 'not-applicable',
+    expected: 'confirmed-at-checkout',
+✖ a pending code the cart already lists isn't listed twice, whatever its case (1.8574ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+    actual: [ { code: 'CLUB10', status: 'not-applicable' } ],
+    expected: [ { code: 'CLUB10', status: 'checking' } ],
+✖ a code being removed is checking until Shopify answers (0.9272ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+--- undone: git checkout app/lib/discount-codes.ts; npm test -> all pass

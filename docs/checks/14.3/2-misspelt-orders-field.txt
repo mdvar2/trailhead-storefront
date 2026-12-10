@@ -1,0 +1,35 @@
+$ git diff app/routes/account.tsx
+warning: in the working copy of 'app/routes/account.tsx', LF will be replaced by CRLF the next time Git touches it
+diff --git a/app/routes/account.tsx b/app/routes/account.tsx
+index 73bbbbd..215d144 100644
+--- a/app/routes/account.tsx
++++ b/app/routes/account.tsx
+@@ -39,7 +39,7 @@ const ACCOUNT_QUERY = gql(`
+           }
+           lineItems(first: 50) {
+             nodes {
+-              discountAllocations {
++              discountAlocations {
+                 allocatedAmount {
+                   amount
+                   currencyCode
+
+$ npm run typecheck
+
+> trailhead-storefront@0.0.0 typecheck
+> react-router typegen && tsc && node scripts/gql-check.mjs
+
+app/routes/account.tsx(305,44): error TS2345: Argument of type '{ id: string; name: string; processedAt: string; financialStatus: "AUTHORIZED" | "EXPIRED" | "PAID" | "PARTIALLY_PAID" | "PARTIALLY_REFUNDED" | "PENDING" | "REFUNDED" | "VOIDED" | null; ... 4 more ...; discountApplications: { ...; }; }' is not assignable to parameter of type 'OrderSavingsSource'.
+  The types of 'lineItems.nodes' are incompatible between these types.
+    Type '{ discountAlocations: unknown; }[]' is not assignable to type 'readonly { discountAllocations?: readonly { allocatedAmount?: Money | null | undefined; }[] | null | undefined; }[]'.
+      Type '{ discountAlocations: unknown; }' has no properties in common with type '{ discountAllocations?: readonly { allocatedAmount?: Money | null | undefined; }[] | null | undefined; }'.
+exit: 2
+
+$ node scripts/gql-check.mjs   # the GraphQL check on its own
+app\routes\account.tsx
+  42:15	error	Cannot query field "discountAlocations" on type "LineItem". Did you mean "discountAllocations" or "discountInformation"?
+
+✖ 1 problems (1 errors, 0 warnings)
+
+exit: 1
+--- undone: git checkout app/routes/account.tsx; npm run typecheck -> No problems found, GraphQL check: no problems.

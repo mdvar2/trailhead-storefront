@@ -7,6 +7,7 @@ import { closeCartDrawer, configureOpenCartAction, CART_DRAWER_ID } from "~/lib/
 import { formatPrice } from "~/lib/money";
 
 import { publishCartViewed } from "./AnalyticsTrackers";
+import { DiscountCodes } from "./DiscountCodes";
 
 function CartErrorBanner() {
   const errors = useCart((state) => state.errors);
@@ -243,6 +244,7 @@ function CartFooter() {
   return (
     <div className="border-border shrink-0 border-t p-4">
       <div className="flex flex-col gap-3">
+        <DiscountCodes />
         <div className="flex items-center justify-between" aria-busy={isPending}>
           <span className="text-on-surface text-sm font-medium">
             Estimated total
