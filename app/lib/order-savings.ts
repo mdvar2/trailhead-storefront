@@ -15,10 +15,14 @@ type Application =
 // The live Customer Account API (2026-10) has no `Order.discountInformation`,
 // though Hydrogen's bundled schema lists it; the query fails with "Field
 // 'discountInformation' doesn't exist on type 'Order'". The total is therefore
-// added up here: each line's discount (order-level discounts such as CLUB10 are
-// allocated to the lines) plus any discount on shipping.
+// added up here from every discount allocation: each line's (product discounts,
+// and order-level discounts such as CLUB10, which Shopify spreads across the
+// lines) plus any on shipping. `LineItem.totalDiscount` is not enough: it is
+// 0.0 on an order whose only discount is order-level.
 export type OrderSavingsSource = {
-  lineItems?: { nodes?: readonly { totalDiscount?: Money | null }[] | null } | null;
+  lineItems?: {
+    nodes?: readonly { discountAllocations?: readonly { allocatedAmount?: Money | null }[] | null }[] | null;
+  } | null;
   shippingDiscountAllocations?: readonly { allocatedAmount?: Money | null }[] | null;
   discountApplications?: { nodes?: readonly Application[] | null } | null;
 };
@@ -45,7 +49,9 @@ function reasonFor(application: Application): Saving | null {
 
 function totalSaved(order: OrderSavingsSource): Money | null {
   const parts = [
-    ...(order.lineItems?.nodes ?? []).map((line) => line.totalDiscount),
+    ...(order.lineItems?.nodes ?? []).flatMap((line) =>
+      (line.discountAllocations ?? []).map((allocation) => allocation.allocatedAmount),
+    ),
     ...(order.shippingDiscountAllocations ?? []).map((allocation) => allocation.allocatedAmount),
   ].filter((money): money is Money => Boolean(money));
   if (parts.length === 0) return null;

@@ -4,8 +4,9 @@ import { describe, test } from "node:test";
 import { orderSavings } from "../app/lib/order-savings.ts";
 
 const rands = (amount: string) => ({ amount, currencyCode: "ZAR" });
+// One line per amount, each with one discount allocation.
 const lines = (...amounts: string[]) => ({
-  nodes: amounts.map((amount) => ({ totalDiscount: rands(amount) })),
+  nodes: amounts.map((amount) => ({ discountAllocations: [{ allocatedAmount: rands(amount) }] })),
 });
 
 describe("orderSavings", () => {
@@ -92,7 +93,7 @@ describe("orderSavings", () => {
       orderSavings({ lineItems: null, shippingDiscountAllocations: null, discountApplications: null }),
       { amount: null, reasons: [] },
     );
-    assert.deepEqual(orderSavings({ lineItems: { nodes: [{ totalDiscount: null }] } }), {
+    assert.deepEqual(orderSavings({ lineItems: { nodes: [{ discountAllocations: null }] } }), {
       amount: null,
       reasons: [],
     });
@@ -119,5 +120,18 @@ describe("orderSavings", () => {
       shippingDiscountAllocations: [{ allocatedAmount: rands("80.0") }],
     });
     assert.deepEqual(amount, rands("180.00"));
+  });
+
+  test("a line with two discounts, a product one and an order-level one, counts both", () => {
+    const { amount } = orderSavings({
+      lineItems: {
+        nodes: [
+          {
+            discountAllocations: [{ allocatedAmount: rands("150.0") }, { allocatedAmount: rands("79.9") }],
+          },
+        ],
+      },
+    });
+    assert.deepEqual(amount, rands("229.90"));
   });
 });

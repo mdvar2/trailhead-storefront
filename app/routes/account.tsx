@@ -39,9 +39,11 @@ const ACCOUNT_QUERY = gql(`
           }
           lineItems(first: 50) {
             nodes {
-              totalDiscount {
-                amount
-                currencyCode
+              discountAllocations {
+                allocatedAmount {
+                  amount
+                  currencyCode
+                }
               }
             }
           }
