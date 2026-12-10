@@ -27,7 +27,7 @@ export const storefrontConfig = {
 // Single-locale storefront: every request resolves to the default locale. Add
 // `routing` here to serve more locales by path prefix or hostname.
 export const i18n = defineShopifyI18n({
-  defaultLocale: { country: "US", language: "EN" },
+  defaultLocale: { country: "ZA", language: "EN" },
 });
 
 // Real store iff a private Storefront API token is available and the store isn't
