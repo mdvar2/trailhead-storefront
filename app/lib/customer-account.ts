@@ -9,6 +9,7 @@ import {
 } from "@shopify/hydrogen/customer-account";
 import { createContext } from "react-router";
 
+import { CART_FRAGMENT } from "~/lib/cart-handlers";
 import type { Env } from "~/lib/env";
 import { createRequestSessionManager } from "~/lib/session";
 import { shouldUseMockShop } from "~/lib/shop";
@@ -40,7 +41,7 @@ let cached:
  * opens with their email filled in.
  */
 function createCustomerCartHandlers(customerSession: ReturnType<typeof createCustomerSession>) {
-  return createCartServerHandlers({ customerSession });
+  return createCartServerHandlers({ customerSession, fragment: CART_FRAGMENT });
 }
 
 /**

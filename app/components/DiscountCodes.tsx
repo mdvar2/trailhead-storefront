@@ -22,7 +22,11 @@ export function DiscountCodes() {
   const codes = useCart((state) => state.data.discountCodes);
   const pending = useCart((state) => state.pending.discountCodes);
   // A cart linked to a signed-in customer carries their email: Shopify knows who's buying.
-  const buyerKnown = useCart((state) => Boolean(state.data.buyerIdentity?.email));
+  // A signed-in customer, or a buyer who has given an email: Shopify can then
+  // judge a members-only code in the cart itself.
+  const buyerKnown = useCart((state) =>
+    Boolean(state.data.buyerIdentity?.customer?.id || state.data.buyerIdentity?.email),
+  );
   const codeErrors = useCart((state) => state.errors.discountCodes);
   const inputId = useId();
   const listed = cartCodes(codes, pending, buyerKnown);
