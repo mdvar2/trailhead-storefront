@@ -1,0 +1,21 @@
+Lighthouse 12.8.2 CLI, mobile preset, headless Chrome (incognito), against a local production
+build (npm run build, vite preview on MiniOxygen) reading the real Trailhead Gear store.
+Used only to find what to fix; the scores in the pull request are from Chrome DevTools on Oxygen.
+
+Pages: /  ·  /collections/camping  ·  /products/sleeping-bag-5-c. Three runs each; median in brackets.
+
+What Lighthouse said (before):
+- First Contentful Paint 2.4 s was the weakest metric (score 0.72) on all three pages.
+- "Eliminate render-blocking resources": one, /assets/app-*.css, est. savings 150-170 ms.
+- In <head> the stylesheet came after Shopify's six scripts (bootstrap, standard actions, analytics
+  bus, privacy banner, analytics, perf kit), so it was asked for last.
+- Also seen, not fixed here: unused JavaScript ~52 KiB (entry.client, react-router chunk);
+  Shopify's third-party scripts block the main thread ~280-400 ms; perf-kit cached only 1 h.
+- The store's products have no images, so no image was the LCP; the LCP is the hero's text.
+
+Fix: <Meta /> and <Links /> moved to the top of <head> in app/root.tsx, before <ShopifyScripts>.
+
+Page        before (3 runs)    median   after (3 runs)    median   FCP before -> after
+home        89, 87, 91         89       91, 93, 90        91       2.4 s -> 2.1-2.2 s
+collection  91, 89, 91         91       94, 92, 90        92       2.4 s -> 2.2 s
+product     92, 92, 89         92       92, 91, 92        92       2.4 s -> 2.2 s
