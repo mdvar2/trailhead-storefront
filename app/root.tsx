@@ -143,9 +143,6 @@ export function Layout({ children }: { children: ReactNode }) {
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        {/* The stylesheet blocks first paint: ask for it before Shopify's scripts (Lighthouse, 14.4). */}
-        <Meta />
-        <Links />
         {rootData ? (
           <ShopifyScripts
             nonce={nonce}
@@ -158,6 +155,8 @@ export function Layout({ children }: { children: ReactNode }) {
             routes={routeTemplates}
           />
         ) : null}
+        <Meta />
+        <Links />
       </head>
       <body className="bg-surface text-on-surface font-body flex min-h-svh flex-col antialiased">
         <a
