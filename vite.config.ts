@@ -2,16 +2,34 @@ import { reactRouter } from "@react-router/dev/vite";
 import { localHttps } from "@shopify/hydrogen/vite";
 import { oxygen } from "@shopify/mini-oxygen/vite";
 import tailwindcss from "@tailwindcss/vite";
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 
 const oxygenPlugins = oxygen();
 const enabled = process.env.npm_lifecycle_event === "dev:https";
 const httpsOptions = { enabled };
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   plugins: [localHttps(httpsOptions), tailwindcss(), ...oxygenPlugins, reactRouter()],
   resolve: {
     tsconfigPaths: true,
+    // In dev, `@shopify/hydrogen` resolves to its development build, but
+    // `@shopify/hydrogen/customer-account` has only a production build. Each
+    // build has its own private symbol that ties cart handlers to a customer
+    // session, so signing in fails locally with "cartServerHandlers must be
+    // created by createCartServerHandlers with the customerSession option".
+    // Use the production build in dev too: it is what Oxygen runs.
+    alias:
+      command === "serve"
+        ? [
+            {
+              find: /^@shopify\/hydrogen$/,
+              replacement: fileURLToPath(
+                new URL("./node_modules/@shopify/hydrogen/dist/core/index.mjs", import.meta.url),
+              ),
+            },
+          ]
+        : [],
   },
   build: {
     // Allow a strict Content-Security-Policy
@@ -45,4 +63,4 @@ export default defineConfig({
   server: {
     allowedHosts: [".tryhydrogen.dev"],
   },
-});
+}));
