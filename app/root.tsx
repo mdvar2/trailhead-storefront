@@ -20,6 +20,7 @@ import { Header } from "~/components/Header";
 import { SearchDrawer } from "~/components/SearchDrawer";
 import { CartProvider } from "~/lib/cart";
 import { cartHandlers } from "~/lib/cart-handlers";
+import { cartIdNeedingCustomer, linkCartToCustomer } from "~/lib/cart-link";
 import { useNonce } from "~/lib/csp";
 import {
   createRequestCustomerAccount,
@@ -97,7 +98,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   const storefrontClient = context.get(storefrontClientContext);
   const customerAccount = context.get(customerAccountContext);
   const customerCartHandlers = context.get(customerCartHandlersContext);
-  const [cartResult, layout] = await Promise.all([
+  const getCart = () =>
     customerAccount && customerCartHandlers
       ? customerCartHandlers.get({
           storefrontClient,
@@ -105,12 +106,25 @@ export async function loader({ context, request }: Route.LoaderArgs) {
           sessionManager: customerAccount.sessionManager,
           requestContext: customerAccount.requestContext,
         })
-      : cartHandlers.get({ storefrontClient, request }),
-    loadRootLayout(storefrontClient),
-  ]);
+      : cartHandlers.get({ storefrontClient, request });
+  const [firstCart, layout] = await Promise.all([getCart(), loadRootLayout(storefrontClient)]);
+
+  // A signed-in customer whose cart isn't linked to them (see cart-link.ts).
+  let cartData = firstCart.data;
+  const unlinkedCartId = cartIdNeedingCustomer(cartData.cart);
+  if (customerAccount && unlinkedCartId) {
+    // Null for a guest, so a guest's cart is left alone.
+    const token = await customerAccount.session.getOrRefreshAccessToken(
+      customerAccount.sessionManager,
+      customerAccount.requestContext,
+    );
+    if (token && (await linkCartToCustomer(storefrontClient, unlinkedCartId, token))) {
+      cartData = (await getCart()).data;
+    }
+  }
 
   return {
-    cartData: cartResult.data,
+    cartData,
     shopInfo: layout.shopInfo,
     shopIdentity: resolveShopIdentity(env, layout.shopId),
     currency: layout.currency,
