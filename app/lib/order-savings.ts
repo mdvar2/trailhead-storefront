@@ -12,8 +12,14 @@ type Application =
   | { __typename: "ScriptDiscountApplication"; title: string }
   | { __typename?: string };
 
+// The live Customer Account API (2026-10) has no `Order.discountInformation`,
+// though Hydrogen's bundled schema lists it; the query fails with "Field
+// 'discountInformation' doesn't exist on type 'Order'". The total is therefore
+// added up here: each line's discount (order-level discounts such as CLUB10 are
+// allocated to the lines) plus any discount on shipping.
 export type OrderSavingsSource = {
-  discountInformation?: { totalDiscounts?: Money | null } | null;
+  lineItems?: { nodes?: readonly { totalDiscount?: Money | null }[] | null } | null;
+  shippingDiscountAllocations?: readonly { allocatedAmount?: Money | null }[] | null;
   discountApplications?: { nodes?: readonly Application[] | null } | null;
 };
 
@@ -37,9 +43,21 @@ function reasonFor(application: Application): Saving | null {
   return null;
 }
 
+function totalSaved(order: OrderSavingsSource): Money | null {
+  const parts = [
+    ...(order.lineItems?.nodes ?? []).map((line) => line.totalDiscount),
+    ...(order.shippingDiscountAllocations ?? []).map((allocation) => allocation.allocatedAmount),
+  ].filter((money): money is Money => Boolean(money));
+  if (parts.length === 0) return null;
+
+  // Sum in cents so R10.10 + R20.20 is R30.30, not R30.299999.
+  const cents = parts.reduce((sum, money) => sum + Math.round(Number(money.amount) * 100), 0);
+  if (!(cents > 0)) return null;
+  return { amount: (cents / 100).toFixed(2), currencyCode: parts[0].currencyCode };
+}
+
 export function orderSavings(order: OrderSavingsSource): OrderSavings {
-  const total = order.discountInformation?.totalDiscounts;
-  const amount = total && Number(total.amount) > 0 ? total : null;
+  const amount = totalSaved(order);
 
   const reasons: Saving[] = [];
   for (const application of order.discountApplications?.nodes ?? []) {
