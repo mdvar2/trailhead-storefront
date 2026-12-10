@@ -303,6 +303,10 @@ On a laptop where that authority can't be installed, I'd sign in on the Oxygen p
 makes, which is HTTPS already. Or I'd run `npm run dev` behind an HTTPS tunnel (`cloudflared tunnel --url
 http://localhost:5173`) and register the tunnel's address in the storefront's Customer Account API settings.
 
+**Found:** both work. Locally over `dev:https` (the buyer screenshots), and on the Oxygen preview of this branch with no
+settings changed: Oxygen registers its deployments' callbacks itself (`oxygen-preview-member-signed-in.png`). A
+preview is private to the store's staff, so Shopify asks for a staff login before the storefront opens.
+
 ### 7. Test customers and test orders
 
 Flow keeps runs for 14 days, so each run is screenshotted as it happens.
