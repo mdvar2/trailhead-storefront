@@ -16,6 +16,7 @@ import { openCartDrawer } from "~/lib/cart-drawer";
 import { formatPrice, salePercent } from "~/lib/money";
 import { ProductProvider, useProductForm } from "~/lib/product";
 import { readSpecs } from "~/lib/specs";
+import { CATALOG_CACHE } from "~/lib/catalog-cache";
 import { storefrontClientContext } from "~/lib/storefront";
 import { formatPageTitle, getShopNameFromRootMatch } from "~/lib/storefront-shop";
 
@@ -189,6 +190,7 @@ export async function loader({ context, params, request }: Route.LoaderArgs) {
     searchParams: new URL(request.url).searchParams,
   });
   const { data } = await storefrontClient.graphql(PRODUCT_QUERY, {
+    cache: CATALOG_CACHE,
     variables: { handle, selectedOptions },
   });
 

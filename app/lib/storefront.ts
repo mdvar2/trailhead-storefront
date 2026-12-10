@@ -7,6 +7,7 @@ import {
 } from "@shopify/hydrogen";
 import { createContext } from "react-router";
 
+import type { CatalogCacheOptions } from "~/lib/catalog-cache";
 import type { Env } from "~/lib/env";
 import {
   getBuyerIp,
@@ -19,7 +20,9 @@ import {
 
 // Real store: private token + trusted buyer IP. mock.shop: tokenless public
 // access (it is auth-free and rejects any private token, even a placeholder).
-export type RequestStorefrontClient = RequestScopedPrivateStorefrontClient | PublicStorefrontClient;
+export type RequestStorefrontClient =
+  | RequestScopedPrivateStorefrontClient<CatalogCacheOptions>
+  | PublicStorefrontClient<CatalogCacheOptions>;
 
 export function createRequestStorefrontClient(
   request: Request,
