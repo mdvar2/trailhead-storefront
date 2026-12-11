@@ -1,0 +1,24 @@
+Lighthouse 12.8.2 CLI, mobile preset, headless Chrome (incognito), against a local production
+build (npm run build, vite preview on MiniOxygen, fixed port with --strictPort) reading the real
+Trailhead Gear store. Used only to find what to fix; the scores in the pull request are from
+Chrome DevTools on Oxygen.
+
+Pages: /  ·  /collections/camping  ·  /products/sleeping-bag-5-c. Three runs each; middle score.
+
+What Lighthouse said (main, before any change):
+- First Contentful Paint 2.4 s on all three pages; the LCP is the hero's text (no product images).
+- One render-blocking resource: /assets/app-*.css, est. 150-170 ms.
+- Total Blocking Time 180-580 ms, and it is what moves the score from run to run.
+- Longest single task on every page: Shopify's perf-kit script (~530 ms); then hydration
+  (entry.client, 450-590 ms of CPU) and the privacy banner (~110 ms).
+- Unused JavaScript ~52 KiB (entry.client, react-router chunk).
+
+Tried, measured the same way, back to back:
+
+                       home   collection   product   FCP
+main (before)           81        81          89     2.4-2.5 s
+stylesheet first        89        89          90     2.4 s
+CSS inlined             87        88          89     2.3-2.5 s
+
+FCP did not move with either CSS change; the differences in score follow TBT, which varies on this
+machine by up to 300 ms between runs of the same build. Neither CSS change is a real fix.
